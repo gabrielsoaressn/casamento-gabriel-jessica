@@ -215,6 +215,13 @@ const PRESENTES_PRECO_LOJA = [
         categoria: 'cozinha'
     },
     {
+        id: 'jogo-pratos-fundos-coup-sicilia-6pcs',
+        nome: 'Jogo de Pratos Fundos Coup Sicilia e Beija Flor Cerâmica Alleanza 6 Peças',
+        valor: 238.90,
+        imagem: 'jogo-pratos-fundos-coup-sicilia-6pcs.webp',
+        categoria: 'cozinha'
+    },
+    {
         id: 'faqueiro-brinox-42pcs',
         nome: 'Faqueiro Aço Inox Polido Turim 6 Pessoas 42 Peças Brinox',
         valor: 129.09,
