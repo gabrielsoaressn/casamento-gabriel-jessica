@@ -345,6 +345,13 @@ const PRESENTES_PRECO_LOJA = [
         categoria: 'banheiro'
     },
     {
+        id: 'kit-5-toalhas-banho-laune-haus',
+        nome: 'Kit 5 Toalhas Banho Hotel Laune Haus 130x75cm Branco',
+        valor: 192.44,
+        imagem: 'kit-5-toalhas-banho-laune-haus.webp',
+        categoria: 'banheiro'
+    },
+    {
         id: 'lixeira-inox-banheiro',
         nome: 'Lixeira Inox 5 L com Pedal e Balde Removível',
         valor: 69.90,
