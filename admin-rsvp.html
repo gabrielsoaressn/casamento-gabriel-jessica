@@ -169,6 +169,22 @@
     .badge-digital  { background: #f0fff4; color: #276749; }
     .badge-ok       { background: #f0fff4; color: #276749; border: 1px solid #c6f6d5; }
     .badge-pendente { background: #fffbeb; color: #b7791f; border: 1px solid #fefcbf; }
+    .badge-lembrete { background: #faf5ff; color: #6b46c1; border: 1px solid #e9d8fd; }
+
+    /* Marcar que já mandou mensagem cobrando a confirmação */
+    .lembrete-toggle {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 40px; cursor: pointer;
+      border: 1.5px dashed var(--border); background: #fff;
+      font-family: var(--font-label); font-size: 11px; color: var(--muted);
+      transition: all 0.15s; white-space: nowrap;
+    }
+    .lembrete-toggle:hover { border-color: #6b46c1; color: #6b46c1; }
+    .lembrete-toggle.enviado {
+      border-style: solid; border-color: #e9d8fd; background: #faf5ff; color: #6b46c1; font-weight: 500;
+    }
+    .lembrete-toggle:disabled { opacity: 0.5; cursor: wait; }
+    .convite-card.com-lembrete { border-color: #e9d8fd; }
 
     .cc-link {
       font-size: 11px; color: var(--muted); word-break: break-all;
@@ -352,6 +368,8 @@
     <input type="text" id="busca" placeholder="Filtrar por grupo, código ou nome..." oninput="filtrar()">
     <button class="filtro-btn active" onclick="setFiltro('todos', this)">Todos</button>
     <button class="filtro-btn" onclick="setFiltro('pendente', this)">Pendentes</button>
+    <button class="filtro-btn" onclick="setFiltro('sem-mensagem', this)">Pendentes sem mensagem</button>
+    <button class="filtro-btn" onclick="setFiltro('com-mensagem', this)">Pendentes já avisados</button>
     <button class="filtro-btn" onclick="setFiltro('confirmado', this)">Confirmados</button>
     <button class="filtro-btn" onclick="setFiltro('papel', this)">Papel</button>
     <button class="filtro-btn" onclick="setFiltro('digital', this)">Digital</button>
@@ -374,7 +392,7 @@
     <div class="resumo-lista" id="resumo-pessoas"></div>
     <div class="tabela-wrap">
       <table class="pessoas">
-        <thead><tr><th>Convidado</th><th>Resposta</th><th>Grupo</th><th>Código</th><th>Respondeu em</th></tr></thead>
+        <thead><tr><th>Convidado</th><th>Resposta</th><th>Grupo</th><th>Código</th><th>Respondeu em</th><th>Mensagem</th></tr></thead>
         <tbody id="tbody-pessoas"></tbody>
       </table>
     </div>
@@ -491,11 +509,13 @@ function renderStats() {
   const confirmouSim = pessoas.filter(p => p.vaiComparecer === true).length;
   const soCerimonia  = pessoas.filter(p => statusPessoa(p) === 'cerimonia').length;
   const confirmouNao = pessoas.filter(p => p.vaiComparecer === false).length;
+  const avisados     = _todos.filter(c => !c.confirmadoEm && c.lembreteEnviadoEm).length;
 
   document.getElementById('stats-bar').innerHTML = `
     <div class="stat"><strong>${total}</strong><span>convites</span></div>
     <div class="stat"><strong style="color:#276749">${confirmados}</strong><span>confirmados</span></div>
     <div class="stat"><strong style="color:#b7791f">${pendentes}</strong><span>pendentes</span></div>
+    <div class="stat"><strong style="color:#6b46c1">${avisados}<small style="font-size:13px;color:var(--muted);font-weight:400"> / ${pendentes}</small></strong><span>pendentes já avisados</span></div>
     <div class="stat"><strong>${totalPessoas}</strong><span>pessoas</span></div>
     <div class="stat"><strong style="color:#276749">${confirmouSim}</strong><span>vão ao casamento</span></div>
     <div class="stat"><strong style="color:#2b6cb0">${soCerimonia}</strong><span>só na cerimônia</span></div>
@@ -516,6 +536,8 @@ function filtrar() {
   let lista = _todos.filter(c => {
     if (_filtroAtivo === 'confirmado' && !c.confirmadoEm) return false;
     if (_filtroAtivo === 'pendente'   &&  c.confirmadoEm) return false;
+    if (_filtroAtivo === 'sem-mensagem' && (c.confirmadoEm ||  c.lembreteEnviadoEm)) return false;
+    if (_filtroAtivo === 'com-mensagem' && (c.confirmadoEm || !c.lembreteEnviadoEm)) return false;
     if (_filtroAtivo === 'papel'   && c.entrega !== 'papel')   return false;
     if (_filtroAtivo === 'digital' && c.entrega !== 'digital') return false;
     if (!q) return true;
@@ -554,7 +576,7 @@ function renderGrid(lista) {
       : '';
 
     return `
-      <div class="convite-card ${c.confirmadoEm ? 'confirmado' : ''}">
+      <div class="convite-card ${c.confirmadoEm ? 'confirmado' : c.lembreteEnviadoEm ? 'com-lembrete' : ''}">
         <div class="cc-header">
           <div class="cc-grupo">${esc(c.grupo)}</div>
           <div class="cc-codigo">${esc(c.codigo)}</div>
@@ -568,6 +590,7 @@ function renderGrid(lista) {
           </div>
           ${qrHtml}
           <div class="cc-acoes">
+            ${c.confirmadoEm && !c.lembreteEnviadoEm ? '' : botaoLembrete(c)}
             <button class="btn outline sm" onclick="copiarMensagem('${c.id}')">💌 Copiar mensagem</button>
             <button class="btn outline sm" onclick="abrirEdicao('${c.id}')">✎ Editar</button>
           </div>
@@ -575,6 +598,43 @@ function renderGrid(lista) {
       </div>
     `;
   }).join('');
+}
+
+// ── Mensagem cobrando a confirmação ──────────────────────────────────────────
+// Marca, por convite, que os noivos já mandaram mensagem para quem não
+// respondeu. Fica salvo no banco: aparece igual em qualquer aparelho.
+function dataCurta(d) {
+  return new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+function botaoLembrete(c) {
+  return c.lembreteEnviadoEm
+    ? `<button class="lembrete-toggle enviado" title="Clique para desmarcar" onclick="alternarLembrete('${c.id}', this)">✓ Mensagem enviada ${dataCurta(c.lembreteEnviadoEm)}</button>`
+    : `<button class="lembrete-toggle" onclick="alternarLembrete('${c.id}', this)">☐ Marcar mensagem enviada</button>`;
+}
+
+async function alternarLembrete(id, btn) {
+  const c = _todos.find(x => x.id === id);
+  if (!c) return;
+  const enviado = !c.lembreteEnviadoEm;
+  if (!enviado && !confirm(`Desmarcar a mensagem enviada para "${c.grupo}"?`)) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch(`${API_URL}/api/admin/convites/${id}/lembrete`, {
+      method: 'PATCH',
+      headers: { 'Authorization': `Bearer ${_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enviado }),
+    });
+    if (r.status === 401) { sessionStorage.removeItem('admin_token'); location.reload(); return; }
+    if (!r.ok) throw new Error(`Erro ${r.status}`);
+    c.lembreteEnviadoEm = (await r.json()).lembreteEnviadoEm;
+    renderStats();
+    filtrar();
+    renderPessoas();
+  } catch (e) {
+    alert('Não foi possível salvar: ' + e.message);
+    btn.disabled = false;
+  }
 }
 
 // 'sim' (cerimônia e recepção) | 'cerimonia' (só cerimônia) | 'nao' | 'pendente'
@@ -841,7 +901,7 @@ function renderPessoas() {
 
   const tbody = document.getElementById('tbody-pessoas');
   if (lista.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="vazio">${busca
+    tbody.innerHTML = `<tr><td colspan="6" class="vazio">${busca
       ? 'Ninguém com esse nome na lista de convidados.'
       : 'Nenhum convidado neste filtro.'}</td></tr>`;
     return;
@@ -853,17 +913,19 @@ function renderPessoas() {
       <td><button class="grupo-link" title="Editar convite" onclick="abrirEdicao('${p.convite.id}')">${esc(p.convite.grupo)}</button></td>
       <td class="codigo">${esc(p.convite.codigo)}</td>
       <td>${p.convite.confirmadoEm ? new Date(p.convite.confirmadoEm).toLocaleDateString('pt-BR') : '—'}</td>
+      <td>${p.convite.confirmadoEm && !p.convite.lembreteEnviadoEm ? '—' : botaoLembrete(p.convite)}</td>
     </tr>`).join('');
 }
 
 function exportarPessoasCSV() {
-  const linhas = [['Convidado', 'Resposta', 'Grupo', 'Código', 'Respondeu em']];
+  const linhas = [['Convidado', 'Resposta', 'Grupo', 'Código', 'Respondeu em', 'Mensagem enviada em']];
   pessoasFiltradas().forEach(p => linhas.push([
     p.nome,
     ROTULO_STATUS[p.status],
     p.convite.grupo,
     p.convite.codigo,
     p.convite.confirmadoEm ? new Date(p.convite.confirmadoEm).toLocaleString('pt-BR') : '',
+    p.convite.lembreteEnviadoEm ? new Date(p.convite.lembreteEnviadoEm).toLocaleString('pt-BR') : '',
   ]));
   baixarCSV(linhas, `convidados-${_filtroPessoa}.csv`);
 }

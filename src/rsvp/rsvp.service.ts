@@ -35,6 +35,7 @@ export interface ConviteAdmin {
   entrega: string;
   grupo: string;
   confirmadoEm: Date | null;
+  lembreteEnviadoEm: Date | null;
   link: string;
   qrCode: string | null; // data URL base64, somente para 'papel'
   convidados: ConvidadoResposta[];
@@ -161,6 +162,7 @@ export class RsvpService {
           entrega: c.entrega,
           grupo: c.grupo,
           confirmadoEm: c.confirmadoEm,
+          lembreteEnviadoEm: c.lembreteEnviadoEm,
           link,
           qrCode,
           convidados: c.convidados.map((p) => ({
@@ -235,6 +237,16 @@ export class RsvpService {
       }
     });
     this.logger.log(`[Admin] Convite atualizado: "${dto.grupo}" (${codigo})`);
+  }
+
+  /** Marca (ou desmarca) que os noivos já mandaram mensagem cobrando o RSVP. */
+  async marcarLembrete(id: string, enviado: boolean): Promise<Date | null> {
+    const convite = await this.conviteRepo.findOne({ where: { id } });
+    if (!convite) throw new NotFoundException('Convite não encontrado.');
+
+    const lembreteEnviadoEm = enviado ? new Date() : null;
+    await this.conviteRepo.update(id, { lembreteEnviadoEm });
+    return lembreteEnviadoEm;
   }
 
   /** Exclui o convite e todas as pessoas dele. */

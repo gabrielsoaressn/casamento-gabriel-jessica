@@ -4,6 +4,7 @@ import {
   Get,
   Put,
   Delete,
+  Patch,
   Body,
   Param,
   ParseUUIDPipe,
@@ -20,6 +21,7 @@ import { RateLimiterService } from './rate-limiter.service';
 import { VerificarDto } from './dto/verificar.dto';
 import { ConfirmarDto } from './dto/confirmar.dto';
 import { SalvarConviteDto } from './dto/salvar-convite.dto';
+import { MarcarLembreteDto } from './dto/marcar-lembrete.dto';
 import { autorizarAdmin } from '../config/admin-auth';
 
 @Controller('api/rsvp')
@@ -130,6 +132,18 @@ export class AdminRsvpController {
     this.autorizar(authHeader);
     await this.rsvpService.atualizarConvite(id, dto);
     return { success: true };
+  }
+
+  /** Marca/desmarca que já mandaram mensagem para o convite. */
+  @Patch('convites/:id/lembrete')
+  async marcarLembrete(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarcarLembreteDto,
+    @Headers('authorization') authHeader?: string,
+  ) {
+    this.autorizar(authHeader);
+    const lembreteEnviadoEm = await this.rsvpService.marcarLembrete(id, dto.enviado);
+    return { lembreteEnviadoEm };
   }
 
   @Delete('convites/:id')
